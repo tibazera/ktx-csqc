@@ -331,12 +331,13 @@ static float WeaponState_Switch(float impulse)
 	if (ws_predicted.weapon_index == idx)
 		return SWITCH_APPLIED;
 
+	// the time its sound may be heard again at is kept, as on the server
 	if (Weapon_ItemFlag(ws_predicted.weapon_index) == IT_LIGHTNING)
-		WeaponState_ResetLightning();
+		Beam_Clear();
 
 	ws_predicted.weapon_index = idx;
 	WeaponState_Unschedule();
-	ws_predicted.frame = max(0, weapons[idx].anim[0].frame);
+	ws_predicted.frame = 0;
 	return SWITCH_APPLIED;
 }
 
@@ -549,7 +550,7 @@ static void WeaponState_Enter(float a, float buttons)
 		/*
 		 * Every state in the table leaves .alt at 0, so this asks whether this
 		 * weapon has an idle state to fall back to. Lightning's state 0 is an
-		 * attack entry rather than an idle one, so it simply stops.
+		 * attack entry rather than an idle one, so it simply stops, at rest.
 		 */
 		if (weapons[idx].anim[anim.alt].flags & ANIM_DEFAULT)
 		{
@@ -558,6 +559,7 @@ static void WeaponState_Enter(float a, float buttons)
 		else
 		{
 			WeaponState_Unschedule();
+			ws_predicted.frame = 0;
 		}
 		return;
 	}
