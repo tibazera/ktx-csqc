@@ -12,7 +12,6 @@
 static float	beam_until;		// keep re-issuing our beam until this client time
 static float	beam_server_until;	// the server is feeding us beams until this client time
 static float	beam_issued;		// we have a bolt live that needs retracting
-static float	beam_seen_until;	// the server has shown us firing, whatever we stand in
 
 /*
  * Stop predicting a beam. beam_issued is left alone: a bolt already drawn
@@ -22,7 +21,6 @@ void Beam_Clear(void)
 {
 	beam_until = 0;
 	beam_server_until = 0;
-	beam_seen_until = 0;
 }
 
 /*
@@ -68,7 +66,6 @@ static void Beam_Retract(void)
 void Beam_Draw(void)
 {
 	vector start, end, org;
-	float contents;
 
 	if (cltime >= beam_until || Beam_ServerLive()
 		|| !Pred_WeaponEnabled() || !player_playable)
@@ -85,20 +82,6 @@ void Beam_Draw(void)
 	 * the lens, which fills the screen with white.
 	 */
 	start = getproperty(VF_ORIGIN) - '0 0 22';
-
-	/*
-	 * A discharge underwater is not a beam; the server handles that case and we
-	 * would only draw a bolt that never existed. It goes by the middle of the
-	 * player's box. Before a match there is a beam there too, which only the
-	 * server's own tells.
-	 */
-	contents = pointcontents(pmove_org + move_view_shift + '0 0 4');
-	if (cltime >= beam_seen_until
-		&& (contents == CONTENT_WATER || contents == CONTENT_SLIME || contents == CONTENT_LAVA))
-	{
-		Beam_Retract();
-		return;
-	}
 
 	/*
 	 * Aim as the server fires and as the engine aims the player's own beam:
@@ -142,7 +125,6 @@ float Beam_ServerArrived(void)
 		Read_Coords();
 		Read_Coords();
 		beam_until = max(beam_until, cltime + BEAM_SERVER_HOLD);
-		beam_seen_until = cltime + BEAM_SERVER_HOLD;
 		return TRUE;
 	}
 
