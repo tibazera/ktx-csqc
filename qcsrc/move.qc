@@ -487,8 +487,7 @@ void Move_ReplayBegin(float frame)
 	sim.velocity = base_vel;
 	sim.flags = (base_flags & MOVEINFO_ONGROUND) ? FL_ONGROUND : 0;
 	sim.pmove_flags = (base_flags & MOVEINFO_JUMPHELD) ? PMF_JUMP_HELD : 0;
-	// a jump out of water runs on over several commands; the physics carries it here
-	sim.teleport_time = base_waterjump;
+	sim.teleport_time = base_waterjump;		// see Move_Physics
 	sim_clock = clock_time;
 	sim_spawn = (clock_frame == frame) ? clock_spawn : clock_time - 1;
 	// one who stands was not falling, whatever has pushed them down since
@@ -617,6 +616,45 @@ static void Move_Footing(float frame, float jumped, float pushed)
 }
 
 /*
+ * The engine's movement over this command. A jump out of water runs on over
+ * several of them: until they fall or stand on something the player neither
+ * steers nor slows down, and what is in their way takes none of their speed.
+ * The engine knows of it only in the command it starts in, so the rest is seen
+ * to here; see waterjumptime in its pmove.c.
+ */
+static void Move_Physics(void)
+{
+	vector vel = sim.velocity, keys = input_movevalues;
+	float left = sim.teleport_time;
+	float deep;
+
+	if (vel_z < 0 || (sim.flags & FL_ONGROUND))
+		left = 0;
+
+	deep = left > 0 && Move_Submerged();
+	if (left > 0)
+		input_movevalues = '0 0 0';
+
+	runstandardplayerphysics(sim);
+	input_movevalues = keys;
+
+	if (left > 0)
+	{
+		sim.velocity_x = vel_x;
+		sim.velocity_y = vel_y;
+		if (deep)
+			sim.velocity_z = vel_z;
+		left -= input_timelength;
+	}
+	else if (sim.velocity_z == WATERJUMP_SPEED)
+	{
+		left = WATERJUMP_TIME - input_timelength;
+	}
+
+	sim.teleport_time = max(left, 0);
+}
+
+/*
  * The player's movement over this command, which the input_* globals hold. One
  * the server will see as it is here takes them through a teleporter it leaves
  * them in; the one still being put together, as FTE's newest is, may yet end
@@ -648,7 +686,7 @@ void Move_Step(float frame)
 			Mover_ReplayTo(sim_time, sim);
 		}
 
-		runstandardplayerphysics(sim);
+		Move_Physics();
 
 		if ((frame < clientcommandframe || engine_is_ezquake) && !(base_flags & MOVEINFO_NOTELEPORT))
 			sim_teleported = Teleport_Take(sim);
