@@ -772,6 +772,10 @@ static void WeaponState_Step(void)
 		return;
 	}
 
+	float buttons = input_buttons;
+	if (ws_predicted.predflags & PRDFL_HOLDFIRE)
+		buttons -= buttons & BUTTON_ATTACK;
+
 	ws_predicted.client_time += input_timelength;
 
 	if (input_impulse)
@@ -793,7 +797,7 @@ static void WeaponState_Step(void)
 		WeaponState_RunDry();
 	}
 
-	WeaponState_Think(input_buttons);
+	WeaponState_Think(buttons);
 
 	if (ws_predicted.impulse)
 	{
@@ -805,7 +809,7 @@ static void WeaponState_Step(void)
 		ws_predicted.impulse = 0;
 	}
 
-	WeaponState_Attack(input_buttons);
+	WeaponState_Attack(buttons);
 }
 
 /*
