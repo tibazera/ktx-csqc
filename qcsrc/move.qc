@@ -640,7 +640,7 @@ static void Move_Physics(void)
 	if (vel_z < 0 || (sim.flags & FL_ONGROUND))
 		left = 0;
 
-	deep = left > 0 && Move_Submerged();
+	deep = (left > 0 && Move_Submerged());
 	if (left > 0)
 		input_movevalues = '0 0 0';
 
