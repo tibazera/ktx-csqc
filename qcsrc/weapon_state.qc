@@ -829,7 +829,7 @@ static float WeaponState_ReplayStands(void)
 {
 	float same;
 
-	getinputstate(clientcommandframe);
+	Pred_InputState(clientcommandframe);
 
 	same = (!replay_news
 	        && done_frame == clientcommandframe
@@ -926,7 +926,7 @@ void WeaponState_Replay(void)
 	// A frame that is still being assembled has not been sent, so it is left for below.
 	for (float f = ws_state_frame + 1; f <= newest; f++)
 	{
-		if (!getinputstate(f))
+		if (!Pred_InputState(f))
 			break;
 
 		replay_frame = f;
@@ -986,7 +986,7 @@ void WeaponState_Replay(void)
 	 * far as it has got, as the engine's own prediction has. So the player and
 	 * the hook follow it too.
 	 */
-	if (clientcommandframe > max(newest, ws_state_frame) && getinputstate(clientcommandframe))
+	if (clientcommandframe > max(newest, ws_state_frame) && Pred_InputState(clientcommandframe))
 	{
 		Hook_SetFrame(clientcommandframe, FALSE);
 		Move_NewestBegin();
