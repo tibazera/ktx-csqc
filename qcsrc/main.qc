@@ -138,6 +138,7 @@ void CSQC_UpdateView(float vwidth, float vheight, float notmenu)
 {
 	clearscene();
 
+	Pred_Numbering();
 	Pred_UpdateGravity();
 	Pred_RecordOrigin();
 

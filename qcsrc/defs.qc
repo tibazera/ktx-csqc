@@ -320,6 +320,16 @@ var float autocvar_cl_r2g					= 0;
 // ==========================================================================
 
 entity	viewweapon;	// the entity carrying our predicted view model
+/*
+ * The newest command that is whole, and the one still being put together. An
+ * ezQuake from before ezquake-source#1362, and unezQuake for as long as it is
+ * without that, has clientcommandframe name the former and does not tell of
+ * the latter; see Pred_Numbering.
+ */
+float	whole_frame;
+float	pending_frame;
+float	tells_pending;		// the engine tells of the one being put together
+
 float	engine_is_ezquake;	// it differs from FTE in places; see where this is read
 float	sv_gravity;	// the server's, which csqc cannot otherwise see
 

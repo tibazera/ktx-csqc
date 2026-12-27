@@ -989,7 +989,7 @@ static void WeaponState_ShowSnapshot(void)
  */
 static void WeaponState_ShowPose(float pending)
 {
-	float newest = clientcommandframe - 1;
+	float newest = whole_frame;
 	float f = max(newest - max(autocvar_cl_predict_buffer, 1), min(ws_state_frame, newest - 1));
 	float slot = f & PRED_MASK;
 	float next = (f + 1) & PRED_MASK;
@@ -1036,7 +1036,7 @@ static float WeaponState_ReplayStands(void)
 	float same;
 
 	same = (!replay_news
-	        && done_frame == clientcommandframe
+	        && done_frame == pending_frame
 	        && done_acked == servercommandframe
 	        && done_playable == player_playable
 	        && !Knock_Pending()
@@ -1045,7 +1045,7 @@ static float WeaponState_ReplayStands(void)
 	        && !Hook_Out());
 
 	replay_news = FALSE;
-	done_frame = clientcommandframe;
+	done_frame = pending_frame;
 	done_acked = servercommandframe;
 	done_playable = player_playable;
 
@@ -1082,7 +1082,7 @@ void WeaponState_Replay(void)
 	}
 
 	// Too far behind to reconstruct: the input ring has wrapped.
-	if (clientcommandframe - ws_state_frame >= PRED_MASK)
+	if (pending_frame - ws_state_frame >= PRED_MASK)
 	{
 		WeaponState_ShowSnapshot();
 		Move_ReplayAlone();
@@ -1093,10 +1093,10 @@ void WeaponState_Replay(void)
 	{
 		pending = 0;
 		Move_Resume();
-		if (Pred_InputState(clientcommandframe))
+		if (Pred_InputState(pending_frame))
 		{
 			pending = input_timelength;
-			Move_Step(clientcommandframe);
+			Move_Step(pending_frame);
 		}
 		Move_ReplayEnd();
 		Hook_ReplayEnd();
@@ -1110,10 +1110,10 @@ void WeaponState_Replay(void)
 	 * to the shot. Show its effects now even if the pose follows a command later.
 	 */
 	threshold = bound(ws_state_frame + 1,
-	                  clientcommandframe - (autocvar_cl_predict_buffer + 1),
-	                  clientcommandframe - 1);
-	if (clientcommandframe - 1 - ws_state_frame <= 2)
-		threshold = clientcommandframe - 1;
+	                  whole_frame - autocvar_cl_predict_buffer,
+	                  whole_frame);
+	if (whole_frame - ws_state_frame <= 2)
+		threshold = whole_frame;
 
 	ws_predicted = ws_server;
 	WeaponState_UpdateAmmo();
@@ -1125,7 +1125,7 @@ void WeaponState_Replay(void)
 	Knock_ReplayBegin(ws_predicted.client_time);
 
 	// A frame that is still being assembled has not been sent, so it is left for below.
-	for (float f = ws_state_frame + 1; f < clientcommandframe; f++)
+	for (float f = ws_state_frame + 1; f < pending_frame; f++)
 	{
 		if (!Pred_InputState(f))
 			break;
@@ -1182,14 +1182,14 @@ void WeaponState_Replay(void)
 	 * The frame being assembled fires nothing, but it has moved the player as
 	 * far as it has got. So the player and the hook follow it too.
 	 */
-	if (Pred_InputState(clientcommandframe))
+	if (Pred_InputState(pending_frame))
 	{
 		pending = input_timelength;
-		Hook_SetFrame(clientcommandframe, FALSE);
-		Knock_Apply(clientcommandframe, ws_predicted.client_time,
-		            (clientcommandframe - 1) <= threshold);
+		Hook_SetFrame(pending_frame, FALSE);
+		Knock_Apply(pending_frame, ws_predicted.client_time,
+		            (pending_frame - 1) <= threshold);
 		Hook_PreMove(WeaponState_HookInHand(), ws_predicted.client_time + input_timelength);
-		Move_Step(clientcommandframe);
+		Move_Step(pending_frame);
 		Hook_PostMove(WeaponState_HookInHand(),
 		              ws_predicted.client_time + input_timelength);
 	}
@@ -1201,7 +1201,7 @@ void WeaponState_Replay(void)
 	if (autocvar_cl_predict_debug > 1)
 	{
 		print(sprintf("wpred: %g..%g thr %g idx %g frame %g from %g blend %g\n",
-		               ws_state_frame + 1, clientcommandframe - 1, threshold,
+		               ws_state_frame + 1, whole_frame, threshold,
 		               shown_weapon, shown_frame, shown_prev, shown_blend));
 	}
 }

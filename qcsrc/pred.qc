@@ -119,7 +119,7 @@ float Pred_SinceRun(float f)
 	float slot = f & PRED_MASK;
 
 	if (origin_hist_frame[slot] != f)
-		return (clientcommandframe - f) * input_timelength - round_trip;
+		return (pending_frame - f) * input_timelength - round_trip;
 
 	return Mover_Time() - origin_hist_time[slot] - round_trip;
 }
@@ -194,7 +194,7 @@ void Pred_Turned(vector angles)
 		return;
 
 	turn_time = cltime;
-	turn_frame = clientcommandframe - 1;
+	turn_frame = whole_frame;
 	turn_yaw = angles_y;
 	if (!player_playable)
 		Pred_ConfirmTurn();
@@ -203,6 +203,9 @@ void Pred_Turned(vector angles)
 // getinputstate(), with the command as the server runs it.
 float Pred_InputState(float f)
 {
+	if (f == pending_frame && !tells_pending)
+		return FALSE;
+
 	if (!getinputstate(f))
 		return FALSE;
 
@@ -210,4 +213,28 @@ float Pred_InputState(float f)
 		input_angles_y = respawn_yaw;
 
 	return TRUE;
+}
+
+/*
+ * Every view frame, first of all. What has been put together so far is as long
+ * as the time since the last command, down to fractions of a millisecond. A
+ * whole command is a number of milliseconds long.
+ */
+void Pred_Numbering(void)
+{
+	float ms;
+
+	if (!engine_is_ezquake)
+	{
+		tells_pending = TRUE;
+	}
+	else if (!tells_pending && getinputstate(clientcommandframe))
+	{
+		ms = input_timelength * 1000;
+		if (fabs(ms - floor(ms + 0.5)) > 0.01)
+			tells_pending = TRUE;
+	}
+
+	whole_frame = clientcommandframe - tells_pending;
+	pending_frame = whole_frame + 1;
 }
