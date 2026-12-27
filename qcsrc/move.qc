@@ -168,7 +168,7 @@ const float		SMOOTH_HALF		= 0.08;	// seconds
 static float	smooth_frame;	// the command kept, or -1
 static vector	smooth_org;		// where the replay left the player after it
 static entity	smooth_ride;	// the plat, door or train of ours they stood on then, or world,
-static vector	smooth_rode;	// ... and where that was; see lerp_ride0
+static vector	smooth_rode;	// ... and where that was; see Move_Carried
 static vector	smooth_off;		// how far from where the replay has them the player is drawn
 static float	smooth_time;	// when that was last brought down
 
@@ -239,6 +239,8 @@ void Move_Parse(float isnew)
 	base_flags = readbyte();
 	base_teleports = readbyte();
 	base_waterjump = readshort() / 1000;
+	// Where they are, and the mover's place below, come as floats and not as
+	// coords: see MovePrediction_SendEntity() in the server's client.c.
 	base_org = Read_Floats();
 	base_vel = Read_Floats();
 	base_ride = 0;
@@ -390,7 +392,7 @@ static void Move_SmoothAt(float frame)
 		}
 	}
 
-	if (frame == clientcommandframe - 1)
+	if (frame == whole_frame)
 	{
 		smooth_frame = frame;
 		smooth_org = sim.origin;
@@ -555,7 +557,7 @@ static void Move_Note(float frame)
 {
 	float slot = frame & PRED_MASK;
 
-	if (frame >= clientcommandframe)
+	if (frame >= pending_frame)
 		return;
 
 	if (sim_running && sim_applied)
@@ -655,8 +657,7 @@ static void Move_Physics(void)
 /*
  * The player's movement over this command, which the input_* globals hold. One
  * the server will see as it is here takes them through a teleporter it leaves
- * them in; the one still being put together, as FTE's newest is, may yet end
- * somewhere else.
+ * them in; the one still being put together may yet end somewhere else.
  */
 void Move_Step(float frame)
 {
@@ -686,8 +687,8 @@ void Move_Step(float frame)
 
 		Move_Physics();
 
-		if ((frame < clientcommandframe || engine_is_ezquake) && !(base_flags & MOVEINFO_NOTELEPORT))
-			sim_teleported = Teleport_Take(sim);
+		if (frame < pending_frame && !(base_flags & MOVEINFO_NOTELEPORT))
+			sim_teleported = Teleport_Take(sim, frame);
 
 		if (!sim_teleported && !(base_flags & MOVEINFO_NOTELEPORT))
 			pushed = Push_Take(sim);
@@ -703,7 +704,7 @@ void Move_Step(float frame)
 		}
 
 		// a jump the server discards makes no sound there either
-		if (frame < clientcommandframe || engine_is_ezquake)
+		if (frame < pending_frame)
 			Move_Footing(frame, !guarded && !held && (sim.pmove_flags & PMF_JUMP_HELD), pushed);
 
 		Move_SmoothAt(frame);
@@ -729,10 +730,11 @@ void Move_NewestBegin(void)
 	move_cmd_len = input_timelength;
 }
 
-// Whether ezQuake draws its player between commands, as Move_Between does.
+// Whether ezQuake draws its player between commands, as Move_Between does. One
+// that tells of the command being put together needs none of it.
 static float Move_EngineLerps(void)
 {
-	if (!engine_is_ezquake)
+	if (!engine_is_ezquake || tells_pending)
 		return FALSE;
 
 	return cvar("cl_independentPhysics") && !cvar("cl_nolerp");
@@ -918,6 +920,62 @@ float Move_Riding(void)
 }
 
 /*
+ * Where the replay has the player after the last whole command. Until there is
+ * a new one, or news from the server, only the command still being put together
+ * has to be replayed again, from here; see WeaponState_ReplayStands.
+ */
+static vector	kept_org;
+static vector	kept_vel;
+static float	kept_flags;
+static float	kept_pmove_flags;
+static float	kept_waterjump;
+static float	kept_applied;
+static float	kept_last_vz;
+static float	kept_wet;
+static float	kept_clock;
+static float	kept_time;
+
+void Move_Keep(void)
+{
+	if (!sim_running)
+		return;
+
+	kept_org = sim.origin;
+	kept_vel = sim.velocity;
+	kept_flags = sim.flags;
+	kept_pmove_flags = sim.pmove_flags;
+	kept_waterjump = sim.teleport_time;
+	kept_applied = sim_applied;
+	kept_last_vz = sim_last_vz;
+	kept_wet = sim_wet;
+	kept_clock = sim_clock;
+	kept_time = sim_time;
+
+	if (sim_movers)
+		Mover_ReplayKeep();
+}
+
+void Move_Resume(void)
+{
+	if (!sim_running)
+		return;
+
+	setorigin(sim, kept_org);
+	sim.velocity = kept_vel;
+	sim.flags = kept_flags;
+	sim.pmove_flags = kept_pmove_flags;
+	sim.teleport_time = kept_waterjump;
+	sim_applied = kept_applied;
+	sim_last_vz = kept_last_vz;
+	sim_wet = kept_wet;
+	sim_clock = kept_clock;
+	sim_time = kept_time;
+
+	if (sim_movers)
+		Mover_ReplayResume();
+}
+
+/*
  * The player's movement replayed on its own, where the weapon is not: over
  * every command the server has not run, and the one still being put together,
  * as the weapon's replay goes over them; see WeaponState_Replay.
@@ -930,34 +988,35 @@ void Move_ReplayAlone(void)
 		return;
 
 	// too far behind: the commands since are no longer held
-	if (clientcommandframe - base_frame >= PRED_MASK)
+	if (pending_frame - base_frame >= PRED_MASK)
 		return;
 
 	Move_ReplayBegin(base_frame);
 
-	for (float f = base_frame + 1; f < clientcommandframe; f++)
+	for (float f = base_frame + 1; f < pending_frame; f++)
 	{
 		if (!Pred_InputState(f))
 			break;
 
+		if (!tells_pending && f == whole_frame)
+			Move_NewestBegin();
+
 		Move_Step(f);
 	}
 
-	if (clientcommandframe > base_frame && Pred_InputState(clientcommandframe))
-	{
-		Move_NewestBegin();
-		Move_Step(clientcommandframe);
-	}
+	if (pending_frame > base_frame && Pred_InputState(pending_frame))
+		Move_Step(pending_frame);
 
 	Move_ReplayEnd();
 }
 
 /*
  * For cl_predict_debug, on every frame the player is drawn where the replay has
- * them: how far that is from the engine's player, told of once a second. With
- * nothing done to the player the figure should be near nothing in ezQuake. FTE
- * draws its own player about a network frame in the past and the replay runs
- * to the present, so there it comes to a few units while they run.
+ * them: how far that is from the engine's player, told of once a second. The
+ * replay runs to the present, and the engine draws its own player a little in
+ * the past: FTE about a network frame, and ezQuake between where its last
+ * commands left them. So with nothing done to the player the figure comes to a
+ * few units while they run.
  */
 static void Move_Report(void)
 {
