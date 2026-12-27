@@ -1148,6 +1148,11 @@ void WeaponState_Replay(void)
 		 * explosion is shown with what the command before it has to show.
 		 */
 		Hook_SetFrame(f, effects);
+		if (!tells_pending && f == whole_frame)
+		{
+			Move_NewestBegin();
+			Hook_NewestBegin();
+		}
 		Knock_Apply(f, ws_predicted.client_time, (f - 1) <= threshold);
 		// on the clock the command ends with, which the weapon is yet to move on to
 		WeaponState_HookFinished(Hook_PreMove(WeaponState_HookInHand(),
