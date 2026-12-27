@@ -829,7 +829,7 @@ static float WeaponState_ReplayStands(void)
 	float same;
 
 	same = (!replay_news
-	        && done_frame == clientcommandframe
+	        && done_frame == pending_frame
 	        && done_acked == servercommandframe
 	        && done_playable == player_playable
 	        && !Knock_Pending()
@@ -837,7 +837,7 @@ static float WeaponState_ReplayStands(void)
 	        && !WeaponState_HookInHand());
 
 	replay_news = FALSE;
-	done_frame = clientcommandframe;
+	done_frame = pending_frame;
 	done_acked = servercommandframe;
 	done_playable = player_playable;
 
@@ -873,7 +873,7 @@ void WeaponState_Replay(void)
 	}
 
 	// Too far behind to reconstruct: the input ring has wrapped.
-	if (clientcommandframe - ws_state_frame >= PRED_MASK)
+	if (pending_frame - ws_state_frame >= PRED_MASK)
 	{
 		ws_presented = ws_server;
 		Move_ReplayAlone();
@@ -883,8 +883,8 @@ void WeaponState_Replay(void)
 	if (WeaponState_ReplayStands())
 	{
 		Move_Resume();
-		if (Pred_InputState(clientcommandframe))
-			Move_Step(clientcommandframe);
+		if (Pred_InputState(pending_frame))
+			Move_Step(pending_frame);
 		Move_ReplayEnd();
 		Hook_ReplayEnd();
 		return;
@@ -899,7 +899,7 @@ void WeaponState_Replay(void)
 	 * the lag is over, and the shot would never be shown. So the two commands
 	 * after the last one the server has run do not wait.
 	 */
-	newest = clientcommandframe - 1;
+	newest = whole_frame;
 	threshold = bound(ws_state_frame + 1, newest - autocvar_cl_predict_buffer, newest);
 	if (newest - ws_state_frame <= 2)
 		threshold = newest;
@@ -969,14 +969,14 @@ void WeaponState_Replay(void)
 	 * The frame being assembled fires nothing, but it has moved the player as
 	 * far as it has got. So the player and the hook follow it too.
 	 */
-	if (clientcommandframe > ws_state_frame && Pred_InputState(clientcommandframe))
+	if (pending_frame > ws_state_frame && Pred_InputState(pending_frame))
 	{
-		Hook_SetFrame(clientcommandframe, FALSE);
-		Knock_Apply(clientcommandframe, ws_predicted.client_time,
-		            (clientcommandframe - 1) <= threshold);
+		Hook_SetFrame(pending_frame, FALSE);
+		Knock_Apply(pending_frame, ws_predicted.client_time,
+		            (pending_frame - 1) <= threshold);
 		Hook_PreMove(WeaponState_HookInHand(),
 		             ws_predicted.client_time + input_timelength);
-		Move_Step(clientcommandframe);
+		Move_Step(pending_frame);
 		Hook_PostMove(WeaponState_HookInHand(),
 		              ws_predicted.client_time + input_timelength);
 	}

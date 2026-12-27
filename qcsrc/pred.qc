@@ -178,13 +178,16 @@ void Pred_Turned(vector angles)
 	if (player_playable || !engine_is_ezquake || !cvar("cl_pext_lagteleport"))
 		return;
 
-	respawn_frame = clientcommandframe - 1;
+	respawn_frame = whole_frame;
 	respawn_yaw = angles_y;
 }
 
 // getinputstate(), with the command as the server runs it.
 float Pred_InputState(float f)
 {
+	if (f == pending_frame && !tells_pending)
+		return FALSE;
+
 	if (!getinputstate(f))
 		return FALSE;
 
@@ -192,4 +195,28 @@ float Pred_InputState(float f)
 		input_angles_y = respawn_yaw;
 
 	return TRUE;
+}
+
+/*
+ * Every view frame, first of all. What has been put together so far is as long
+ * as the time since the last command, down to fractions of a millisecond. A
+ * whole command is a number of milliseconds long.
+ */
+void Pred_Numbering(void)
+{
+	float ms;
+
+	if (!engine_is_ezquake)
+	{
+		tells_pending = TRUE;
+	}
+	else if (!tells_pending && getinputstate(clientcommandframe))
+	{
+		ms = input_timelength * 1000;
+		if (fabs(ms - floor(ms + 0.5)) > 0.01)
+			tells_pending = TRUE;
+	}
+
+	whole_frame = clientcommandframe - tells_pending;
+	pending_frame = whole_frame + 1;
 }

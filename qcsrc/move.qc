@@ -338,7 +338,7 @@ static void Move_SmoothAt(float frame)
 		}
 	}
 
-	if (frame == clientcommandframe - 1)
+	if (frame == whole_frame)
 	{
 		smooth_frame = frame;
 		smooth_org = sim.origin;
@@ -502,7 +502,7 @@ static void Move_Note(float frame)
 {
 	float slot = frame & PRED_MASK;
 
-	if (frame >= clientcommandframe)
+	if (frame >= pending_frame)
 		return;
 
 	if (sim_running && sim_applied)
@@ -632,7 +632,7 @@ void Move_Step(float frame)
 
 		Move_Physics();
 
-		if (frame < clientcommandframe && !(base_flags & MOVEINFO_NOTELEPORT))
+		if (frame < pending_frame && !(base_flags & MOVEINFO_NOTELEPORT))
 			sim_teleported = Teleport_Take(sim, frame);
 
 		if (!sim_teleported && !(base_flags & MOVEINFO_NOTELEPORT))
@@ -649,7 +649,7 @@ void Move_Step(float frame)
 		}
 
 		// a jump the server discards makes no sound there either
-		if (frame < clientcommandframe)
+		if (frame < pending_frame)
 			Move_Footing(frame, !guarded && !held && (sim.pmove_flags & PMF_JUMP_HELD), pushed);
 
 		Move_SmoothAt(frame);
@@ -780,12 +780,12 @@ void Move_ReplayAlone(void)
 		return;
 
 	// too far behind: the commands since are no longer held
-	if (clientcommandframe - base_frame >= PRED_MASK)
+	if (pending_frame - base_frame >= PRED_MASK)
 		return;
 
 	Move_ReplayBegin(base_frame);
 
-	for (float f = base_frame + 1; f < clientcommandframe; f++)
+	for (float f = base_frame + 1; f < pending_frame; f++)
 	{
 		if (!Pred_InputState(f))
 			break;
@@ -793,8 +793,8 @@ void Move_ReplayAlone(void)
 		Move_Step(f);
 	}
 
-	if (clientcommandframe > base_frame && Pred_InputState(clientcommandframe))
-		Move_Step(clientcommandframe);
+	if (pending_frame > base_frame && Pred_InputState(pending_frame))
+		Move_Step(pending_frame);
 
 	Move_ReplayEnd();
 }
