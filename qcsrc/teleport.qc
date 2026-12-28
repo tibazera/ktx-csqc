@@ -55,6 +55,7 @@ static float	replay_count;	// the count as far as the replay has got
  */
 static float	turn_fresh;
 static vector	turn_angles;
+static vector	turn_before;
 
 // What the server has yet to send of the last teleport shown here.
 static float	echo_until;
@@ -119,6 +120,7 @@ static entity Teleport_At(.float kind, vector org, float near)
 // The player's view is turned the way a teleporter lets them out.
 static void Teleport_Turn(vector angles)
 {
+	turn_before = getproperty(VF_CL_VIEWANGLES);
 	setproperty(VF_CL_VIEWANGLES, angles);
 	turn_angles = angles;
 	turn_fresh = TRUE;
@@ -281,7 +283,11 @@ float Push_Take(entity e)
 void Teleport_ReplayEnd(void)
 {
 	if (Teleport_Ahead(turned, replay_count))
+	{
+		setproperty(VF_CL_VIEWANGLES, turn_before + getproperty(VF_CL_VIEWANGLES) - turn_angles);
+		turn_fresh = FALSE;
 		turned = replay_count;
+	}
 }
 
 // After the view is made: see turn_fresh.
