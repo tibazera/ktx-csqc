@@ -894,6 +894,37 @@ static void WeaponState_ShowPose(float pending)
 	shown_blend = bound(0, (clock - pose_start[slot]) * VIEWMODEL_BLEND_RATE, 1);
 }
 
+// what the last replay went by; see WeaponState_ReplayStands
+static float done_frame, done_acked, done_playable;
+
+/*
+ * Whether the whole commands would be replayed to where the last replay left
+ * them. They come far less often than frames are drawn, and with no new one and
+ * no news from the server only the one still being put together has changed. A
+ * splash about to land, a hook and a mover the player stands on go by more than
+ * that, so with those all of it is done again.
+ */
+static float WeaponState_ReplayStands(void)
+{
+	float same;
+
+	same = (!replay_news
+	        && done_frame == clientcommandframe
+	        && done_acked == servercommandframe
+	        && done_playable == player_playable
+	        && !Knock_Pending()
+	        && !Move_Riding()
+	        && !WeaponState_HookInHand()
+	        && !Hook_Out());
+
+	replay_news = FALSE;
+	done_frame = clientcommandframe;
+	done_acked = servercommandframe;
+	done_playable = player_playable;
+
+	return same;
+}
+
 /*
  * The replay: on top of the snapshot, every command the server has not seen,
  * with the player moved over each. Where the weapon is not predicted the
@@ -928,6 +959,21 @@ void WeaponState_Replay(void)
 	{
 		WeaponState_ShowSnapshot();
 		Move_ReplayAlone();
+		return;
+	}
+
+	if (WeaponState_ReplayStands())
+	{
+		pending = 0;
+		Move_Resume();
+		if (getinputstate(clientcommandframe))
+		{
+			pending = input_timelength;
+			Move_Step(clientcommandframe);
+		}
+		Move_ReplayEnd();
+		Hook_ReplayEnd();
+		WeaponState_ShowPose(pending);
 		return;
 	}
 
@@ -999,6 +1045,7 @@ void WeaponState_Replay(void)
 
 	frame_may_sound = FALSE;
 	frame_may_projectile = FALSE;
+	Move_Keep();
 	pending = 0;
 
 	/*
