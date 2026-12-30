@@ -119,7 +119,7 @@ float Pred_SinceRun(float f)
 	float slot = f & PRED_MASK;
 
 	if (origin_hist_frame[slot] != f)
-		return (pending_frame - f) * input_timelength - round_trip;
+		return (clientcommandframe - f) * input_timelength - round_trip;
 
 	return Mover_Time() - origin_hist_time[slot] - round_trip;
 }
