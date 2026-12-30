@@ -773,6 +773,61 @@ void Move_ReplayEnd(void)
 	move_view_shift = org - pmove_org;
 }
 
+// On a plat, a door or a train of ours the player goes with it, on every frame.
+float Move_Riding(void)
+{
+	return base_ride;
+}
+
+/*
+ * Where the replay has the player after the last whole command. Until there is
+ * a new one, or news from the server, only the command still being put together
+ * has to be replayed again, from here; see WeaponState_ReplayStands.
+ */
+static vector	kept_org;
+static vector	kept_vel;
+static float	kept_flags;
+static float	kept_pmove_flags;
+static float	kept_applied;
+static float	kept_last_vz;
+static float	kept_wet;
+static float	kept_released;
+static float	kept_clock;
+
+void Move_Keep(void)
+{
+	if (!sim_running)
+		return;
+
+	kept_org = sim.origin;
+	kept_vel = sim.velocity;
+	kept_flags = sim.flags;
+	kept_pmove_flags = sim.pmove_flags;
+	kept_applied = sim_applied;
+	kept_last_vz = sim_last_vz;
+	kept_wet = sim_wet;
+	kept_released = sim_released;
+	kept_clock = sim_clock;
+
+}
+
+void Move_Resume(void)
+{
+	if (!sim_running)
+		return;
+
+	setorigin(sim, kept_org);
+	sim.velocity = kept_vel;
+	sim.flags = kept_flags;
+	sim.pmove_flags = kept_pmove_flags;
+	sim_applied = kept_applied;
+	sim_last_vz = kept_last_vz;
+	sim_wet = kept_wet;
+	sim_released = kept_released;
+	sim_clock = kept_clock;
+
+}
+
 /*
  * The player's movement replayed on its own, where the weapon is not: over
  * every command the server has not run, and the one still being put together,
