@@ -760,10 +760,10 @@ void Move_ReplayEnd(void)
 	move_view_shift = org - pmove_org;
 }
 
-// On a plat, a door or a train of ours the player goes with it, on every frame.
-float Move_Riding(void)
+// A moving brush can carry or block the player again on the next draw.
+float Move_NeedsReplay(void)
 {
-	return base_ride;
+	return base_ride || sim_movers;
 }
 
 /*
@@ -780,6 +780,7 @@ static float	kept_last_vz;
 static float	kept_wet;
 static float	kept_released;
 static float	kept_clock;
+static float	kept_waterjump;
 
 void Move_Keep(void)
 {
@@ -795,7 +796,7 @@ void Move_Keep(void)
 	kept_wet = sim_wet;
 	kept_released = sim_released;
 	kept_clock = sim_clock;
-
+	kept_waterjump = sim.teleport_time;
 }
 
 void Move_Resume(void)
@@ -812,7 +813,7 @@ void Move_Resume(void)
 	sim_wet = kept_wet;
 	sim_released = kept_released;
 	sim_clock = kept_clock;
-
+	sim.teleport_time = kept_waterjump;
 }
 
 /*

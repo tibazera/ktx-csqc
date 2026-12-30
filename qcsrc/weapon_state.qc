@@ -1040,7 +1040,7 @@ static float WeaponState_ReplayStands(void)
 	        && done_acked == servercommandframe
 	        && done_playable == player_playable
 	        && !Knock_Pending()
-	        && !Move_Riding()
+	        && !Move_NeedsReplay()
 	        && !WeaponState_HookInHand()
 	        && !Hook_Out());
 
@@ -1093,7 +1093,7 @@ void WeaponState_Replay(void)
 	{
 		pending = 0;
 		Move_Resume();
-		if (getinputstate(clientcommandframe))
+		if (Pred_InputState(clientcommandframe))
 		{
 			pending = input_timelength;
 			Move_Step(clientcommandframe);
