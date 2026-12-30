@@ -821,7 +821,7 @@ static vector Move_Between(float have, vector target)
 	float len = SERVER_FRAME;
 	float steps, simtime, tfrom, tto;
 	vector from, to, d;
-	entity ride = own_ride;
+	entity ride = have ? Mover_Ridden(sim, base_ride) : world;
 
 	if (move_cmd_have && move_cmd_len > 0)
 		len = move_cmd_len;
