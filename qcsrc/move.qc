@@ -170,6 +170,8 @@ static float	smooth_frame;	// the command kept, or -1
 static vector	smooth_org;		// where the replay left the player after it
 static entity	smooth_ride;	// the plat, door or train of ours they stood on then, or world,
 static vector	smooth_rode;	// ... and where that was; see Move_Carried
+static entity	drawn_ride;
+static vector	drawn_shift;
 static vector	smooth_off;		// how far from where the replay has them the player is drawn
 static float	smooth_time;	// when that was last brought down
 
@@ -295,6 +297,8 @@ void Move_Clock(float frame, float clock, float spawn)
 void Move_ResetSmoothing(void)
 {
 	smooth_frame = -1;
+	drawn_ride = world;
+	drawn_shift = '0 0 0';
 	smooth_off = '0 0 0';
 }
 
@@ -757,6 +761,8 @@ void Move_Step(float frame)
 		{
 			sim_applied = TRUE;
 			smooth_off = '0 0 0';
+			drawn_ride = world;
+			drawn_shift = '0 0 0';
 		}
 
 		if (frame < pending_frame)
@@ -938,18 +944,30 @@ void Move_ReplayEnd(void)
 
 	if (sim_running)
 	{
-		org = Move_Smoothed(sim.origin);
+		entity ride = world;
+		vector rode, shift = '0 0 0';
+
 		own_vel = sim.velocity;
 		own_flags = sim.flags;
-
-		// one who has come to stand on a mover is drawn on it, where it is drawn
 		if (sim_movers)
 		{
-			entity own_ride = Mover_Ridden(sim, base_ride);
-			vector rode = own_ride.origin;
+			ride = Mover_Ridden(sim, base_ride);
+			rode = ride.origin;
+			if (ride != world)
+				shift = Mover_OriginAt(ride, Mover_Time()) - rode;
+		}
 
+		// Landing changes the clock used to draw the player. Ease out the
+		// difference, including if the next replay puts them back in the air.
+		if (sim_movers && own_prev && ride != drawn_ride && !Move_EngineLerps())
+			smooth_off += drawn_shift - shift;
+		drawn_ride = ride;
+		drawn_shift = shift;
+		org = Move_Smoothed(sim.origin);
+		if (sim_movers)
+		{
 			Mover_ReplayEnd();
-			org = Move_Carried(org, own_ride, rode);
+			org = Move_Carried(org, ride, rode);
 		}
 
 		Teleport_ReplayEnd();
