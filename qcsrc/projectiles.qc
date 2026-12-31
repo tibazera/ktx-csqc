@@ -23,6 +23,7 @@ enum
 
 .float	proj_kind;
 
+vector Mover_GrenadeOrigin(entity grenade);
 float Mover_Time(void);	// from mover.qc
 
 /*
@@ -592,7 +593,11 @@ static void Projectile_MoveServerGrenade(void)
 		self.angles = self.sim_angles;
 	}
 
-	setorigin(self, Projectile_Smoothed(self.sim_origin));
+	vector org = self.sim_origin;
+	if (self.at_rest && vlen(self.s_velocity) < 1)
+		org = Mover_GrenadeOrigin(self);
+
+	setorigin(self, Projectile_Smoothed(org));
 }
 
 // Everything else flies straight, so carry it on from the last known position.
