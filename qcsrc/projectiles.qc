@@ -633,7 +633,11 @@ static float Projectile_MoveServerLinear(void)
 		// Keep the last point as the anchor until the path clears. The
 		// extrapolated server point may already be beyond the obstruction.
 		traceline(self.origin, org, MOVE_NOMONSTERS, self);
-		if (trace_startsolid || trace_allsolid || trace_fraction <= 0)
+		// A start within DIST_EPSILON of a surface also gives a fraction of 0
+		// without being in it. Against the world that is an ordinary contact; a
+		// box entity reports the same from the inside, so those stay hidden.
+		if (trace_startsolid || trace_allsolid
+			|| (trace_fraction <= 0 && (trace_ent != world || trace_networkentity)))
 		{
 			self.trail_started = FALSE;
 			return FALSE;
