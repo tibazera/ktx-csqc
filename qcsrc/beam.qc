@@ -158,7 +158,6 @@ void Beam_Draw(void)
 	 */
 	start = getproperty(VF_ORIGIN) - '0 0 22';
 
-
 	/*
 	 * Aim as the server fires and as the engine aims the player's own beam:
 	 * along the view from 16 units above the origin, whatever height the bolt

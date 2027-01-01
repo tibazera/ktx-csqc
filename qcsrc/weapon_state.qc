@@ -1029,7 +1029,8 @@ static float done_frame, done_acked, done_playable;
  * them. They come far less often than frames are drawn, and with no new one and
  * no news from the server only the one still being put together has changed. A
  * splash about to land, a hook and a mover the player stands on go by more than
- * that, so with those all of it is done again.
+ * that, and one that moves may carry or stop them in any command, so with
+ * those all of it is done again.
  */
 static float WeaponState_ReplayStands(void)
 {
@@ -1040,7 +1041,7 @@ static float WeaponState_ReplayStands(void)
 	        && done_acked == servercommandframe
 	        && done_playable == player_playable
 	        && !Knock_Pending()
-	        && !Move_NeedsReplay()
+	        && !Move_Riding()
 	        && !WeaponState_HookInHand()
 	        && !Hook_Out());
 
@@ -1048,6 +1049,10 @@ static float WeaponState_ReplayStands(void)
 	done_frame = pending_frame;
 	done_acked = servercommandframe;
 	done_playable = player_playable;
+
+	// every operand of an && is worked out, and this one goes through them all
+	if (same)
+		same = !Mover_Moving();
 
 	return same;
 }

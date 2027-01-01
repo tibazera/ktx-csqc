@@ -23,7 +23,6 @@ enum
 
 .float	proj_kind;
 
-vector Mover_GrenadeOrigin(entity grenade);
 float Mover_Time(void);	// from mover.qc
 
 /*
@@ -577,6 +576,8 @@ static float Projectile_MoveLocal(void)
 	setorigin(self, org);
 	return TRUE;
 }
+
+vector Mover_GrenadeOrigin(entity grenade);
 
 /*
  * Grenades are corrected every server frame, because their bouncing cannot be

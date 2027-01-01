@@ -61,6 +61,7 @@ static float	base_splash_due[MOVEINFO_SPLASH_MASK];
 static vector	base_splash_org[MOVEINFO_SPLASH_MASK];
 
 static entity	sim;			// the player, as the replay moves them
+static entity	kept;			// a copy of sim, with all that the physics keeps in it; see Move_Keep
 static float	sim_running;	// they are being moved in this replay
 static float	sim_applied;	// something has been done to them in this replay; see check_org
 static float	sim_teleported;	// the command just replayed left them in a teleporter
@@ -204,6 +205,7 @@ static float	check_run;
 void Move_Init(void)
 {
 	sim = spawn();
+	kept = spawn();
 	view_ent = spawn();
 
 	base_have = FALSE;
@@ -732,17 +734,17 @@ void Move_Step(float frame)
 		guarded = sim_clock - sim_spawn < RESPAWN_GUARD;
 		jumps = Move_Jumps(guarded);
 
+		if (sim_movers)
+		{
+			sim_time += input_timelength;
+			Mover_ReplayTo(sim_time, sim);
+		}
+
 		// a jump the server discards: its physics takes this speed as a jump already held
 		if (guarded && (input_buttons & BUTTON_JUMP))
 		{
 			sim.velocity_z = -270;
 			sim.pmove_flags |= PMF_JUMP_HELD;
-		}
-
-		if (sim_movers)
-		{
-			sim_time += input_timelength;
-			Mover_ReplayTo(sim_time, sim);
 		}
 
 		Move_Physics();
@@ -954,7 +956,7 @@ void Move_ReplayEnd(void)
 			ride = Mover_Ridden(sim, base_ride);
 			rode = ride.origin;
 			if (ride != world)
-				shift = Mover_OriginAt(ride, Mover_Time()) - rode;
+				shift = Mover_DrawOrigin(ride) - rode;
 		}
 
 		// Landing changes the clock used to draw the player. Ease out the
@@ -967,6 +969,7 @@ void Move_ReplayEnd(void)
 		if (sim_movers)
 		{
 			Mover_ReplayEnd();
+			sim_movers = FALSE;
 			org = Move_Carried(org, ride, rode);
 		}
 
@@ -986,10 +989,10 @@ void Move_ReplayEnd(void)
 	move_view_shift = org - pmove_org;
 }
 
-// A moving brush can carry or block the player again on the next draw.
-float Move_NeedsReplay(void)
+// On a plat, a door or a train of ours the player goes with it, on every frame.
+float Move_Riding(void)
 {
-	return base_ride || sim_movers;
+	return base_ride;
 }
 
 /*
@@ -997,32 +1000,23 @@ float Move_NeedsReplay(void)
  * a new one, or news from the server, only the command still being put together
  * has to be replayed again, from here; see WeaponState_ReplayStands.
  */
-static vector	kept_org;
-static vector	kept_vel;
-static float	kept_flags;
-static float	kept_pmove_flags;
 static float	kept_applied;
 static float	kept_last_vz;
 static float	kept_wet;
 static float	kept_released;
 static float	kept_clock;
-static float	kept_waterjump;
 
 void Move_Keep(void)
 {
 	if (!sim_running)
 		return;
 
-	kept_org = sim.origin;
-	kept_vel = sim.velocity;
-	kept_flags = sim.flags;
-	kept_pmove_flags = sim.pmove_flags;
+	copyentity(sim, kept);
 	kept_applied = sim_applied;
 	kept_last_vz = sim_last_vz;
 	kept_wet = sim_wet;
 	kept_released = sim_released;
 	kept_clock = sim_clock;
-	kept_waterjump = sim.teleport_time;
 }
 
 void Move_Resume(void)
@@ -1030,16 +1024,12 @@ void Move_Resume(void)
 	if (!sim_running)
 		return;
 
-	setorigin(sim, kept_org);
-	sim.velocity = kept_vel;
-	sim.flags = kept_flags;
-	sim.pmove_flags = kept_pmove_flags;
+	copyentity(kept, sim);
 	sim_applied = kept_applied;
 	sim_last_vz = kept_last_vz;
 	sim_wet = kept_wet;
 	sim_released = kept_released;
 	sim_clock = kept_clock;
-	sim.teleport_time = kept_waterjump;
 }
 
 /*
